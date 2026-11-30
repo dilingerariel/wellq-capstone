@@ -21,42 +21,46 @@ class GeminiProviderError(RuntimeError):
         super().__init__(code)
 
 
+# Keep the provider grammar deliberately compact. Gemini compiles structured
+# output schemas into a constrained-decoding grammar; large maxItems bounds on
+# nested arrays (especially markers) can make the API reject an otherwise valid
+# request. Pydantic remains the authoritative validator for bounds and types.
 _SCHEMA = {
-    "type": "OBJECT",
+    "type": "object",
     "properties": {
-        "schema_version": {"type": "STRING", "enum": ["1.0"]},
-        "document_type": {"type": "STRING", "enum": ["blood_panel", "urine_panel", "imaging_report", "other", "unreadable"]},
-        "language": {"type": "STRING"},
-        "page_count": {"type": "INTEGER", "minimum": 1},
-        "collection_date": {"type": "STRING", "nullable": True},
-        "report_date": {"type": "STRING", "nullable": True},
-        "panels": {"type": "ARRAY", "maxItems": 30, "items": {
-            "type": "OBJECT", "properties": {
-                "panel_code": {"type": "STRING"},
-                "panel_name_raw": {"type": "STRING"},
-                "specimen": {"type": "STRING"},
-                "collection_date": {"type": "STRING", "nullable": True},
-                "markers": {"type": "ARRAY", "maxItems": 1000, "items": {
-                    "type": "OBJECT", "properties": {
-                        "marker_code": {"type": "STRING"},
-                        "raw_name": {"type": "STRING"},
-                        "value_raw": {"type": "STRING"},
-                        "unit_raw": {"type": "STRING"},
-                        "confidence": {"type": "OBJECT", "properties": {
-                            "value": {"type": "NUMBER", "minimum": 0, "maximum": 1},
-                            "unit": {"type": "NUMBER", "minimum": 0, "maximum": 1},
-                            "reference": {"type": "NUMBER", "minimum": 0, "maximum": 1},
-                            "name": {"type": "NUMBER", "minimum": 0, "maximum": 1},
+        "schema_version": {"type": "string", "enum": ["1.0"]},
+        "document_type": {"type": "string", "enum": ["blood_panel", "urine_panel", "imaging_report", "other", "unreadable"]},
+        "language": {"type": "string"},
+        "page_count": {"type": "integer"},
+        "collection_date": {"type": ["string", "null"]},
+        "report_date": {"type": ["string", "null"]},
+        "panels": {"type": "array", "items": {
+            "type": "object", "properties": {
+                "panel_code": {"type": "string"},
+                "panel_name_raw": {"type": "string"},
+                "specimen": {"type": "string"},
+                "collection_date": {"type": ["string", "null"]},
+                "markers": {"type": "array", "items": {
+                    "type": "object", "properties": {
+                        "marker_code": {"type": "string"},
+                        "raw_name": {"type": "string"},
+                        "value_raw": {"type": "string"},
+                        "unit_raw": {"type": "string"},
+                        "confidence": {"type": "object", "properties": {
+                            "value": {"type": "number"},
+                            "unit": {"type": "number"},
+                            "reference": {"type": "number"},
+                            "name": {"type": "number"},
                         }, "required": ["value", "unit", "reference", "name"]},
-                        "reference": {"type": "OBJECT", "nullable": True, "properties": {
-                            "low": {"type": "NUMBER", "nullable": True},
-                            "high": {"type": "NUMBER", "nullable": True},
-                            "unit": {"type": "STRING", "nullable": True},
-                            "source": {"type": "STRING", "enum": ["document"]},
-                            "text_raw": {"type": "STRING", "nullable": True},
+                        "reference": {"type": ["object", "null"], "properties": {
+                            "low": {"type": ["number", "null"]},
+                            "high": {"type": ["number", "null"]},
+                            "unit": {"type": ["string", "null"]},
+                            "source": {"type": "string", "enum": ["document"]},
+                            "text_raw": {"type": ["string", "null"]},
                         }, "required": ["low", "high", "unit", "source", "text_raw"]},
-                        "page": {"type": "INTEGER", "minimum": 1},
-                        "evidence": {"type": "STRING"},
+                        "page": {"type": "integer"},
+                        "evidence": {"type": "string"},
                     }, "required": ["marker_code", "raw_name", "value_raw", "unit_raw", "confidence", "reference", "page", "evidence"]
                 }}
             }, "required": ["panel_code", "panel_name_raw", "specimen", "collection_date", "markers"]
@@ -99,7 +103,7 @@ class GeminiDeveloperProvider:
             ]}],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseSchema": _SCHEMA,
+                "responseJsonSchema": _SCHEMA,
                 "maxOutputTokens": 8192,
             },
         }
