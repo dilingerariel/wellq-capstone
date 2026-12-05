@@ -644,7 +644,7 @@ async def reprocess_extraction(
                 or processing.get("malware_scan") != "passed"):
             raise HTTPException(409, detail={"code": "REPROCESS_NOT_ALLOWED",
                 "message": "El documento necesita consentimiento vigente, verificación y escaneo antivirus aprobado"})
-        if (settings.ENVIRONMENT != "production" or settings.AI_PROVIDER != "vertex_ai"
+        if (not settings.is_production or settings.AI_PROVIDER != "vertex_ai"
                 or not settings.AI_PROVIDER_APPROVED or not settings.AI_CLINICAL_DATA_APPROVED
                 or not settings.VERTEX_AI_PROJECT_ID or not settings.VERTEX_AI_LOCATION):
             raise HTTPException(503, detail={"code": "AI_CONFIGURATION_MISSING",

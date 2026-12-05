@@ -8,13 +8,27 @@ from app.dependencies.auth import current_identity
 from app.routes import clinical_tests, extractions, scoring, demo, auth
 from contextlib import asynccontextmanager
 from app.models.errors import ErrorResponse
+import logging
+
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app):
-    if settings.DEMO_AUTH_ENABLED and settings.ENVIRONMENT != "production":
-        demo.prepare_demo_identity()
-    settings.validate_clinical_services()
-    connect_to_mongo()
+    app.state.startup_ready = False
+    try:
+        if settings.is_production and settings.ACCOUNT_AUTH_ENABLED:
+            from app.services.account_auth import prepare_account_identity
+            prepare_account_identity()
+        elif settings.DEMO_AUTH_ENABLED and not settings.is_production:
+            demo.prepare_demo_identity()
+        settings.validate_clinical_services()
+        connect_to_mongo()
+        app.state.startup_ready = True
+    except Exception as exc:
+        # Keep liveness endpoints available on serverless platforms, but fail
+        # readiness closed. Do not log exception text: drivers may include URIs.
+        logger.error("Application startup dependencies unavailable (%s)", type(exc).__name__)
+        close_mongo_connection()
     try:
         yield
     finally:
@@ -35,7 +49,7 @@ app = FastAPI(title=settings.APP_NAME, version="1.1.0",
                   503: "Dependency unavailable (Retry-After for database failures)",
               }.items()})
 cors_origins = settings.CORS_ORIGINS
-if not cors_origins and settings.ENVIRONMENT != "production":
+if not cors_origins and not settings.is_production:
     cors_origins = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5178", "http://127.0.0.1:5178"]
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins,
                    allow_credentials=False, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -70,6 +84,8 @@ async def health():
 @app.get("/ready")
 async def ready():
     try:
+        if not getattr(app.state, "startup_ready", False):
+            raise RuntimeError()
         settings.validate_identity()
         settings.validate_clinical_services()
         if mongodb.client is None:

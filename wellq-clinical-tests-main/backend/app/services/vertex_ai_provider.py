@@ -9,6 +9,9 @@ import io
 import json
 from urllib.parse import quote
 
+from google.auth.exceptions import GoogleAuthError
+from requests.exceptions import RequestException
+
 from app.config import settings
 from app.services.catalog import catalog_service
 from app.services.gemini_provider import _SCHEMA, _SYSTEM_INSTRUCTION
@@ -50,7 +53,7 @@ class VertexAIProvider:
                 return self._session_factory(credentials)
             from google.auth.transport.requests import AuthorizedSession
             return AuthorizedSession(credentials)
-        except Exception:
+        except (GoogleAuthError, ImportError, OSError, TypeError, ValueError):
             raise VertexAIProviderError("AI_AUTH_MISSING") from None
 
     def extract(self, data: bytes, mime_type: str) -> dict:
@@ -76,7 +79,11 @@ class VertexAIProvider:
             ]}],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseSchema": _SCHEMA,
+                # The shared schema uses JSON Schema nullable unions such as
+                # ["string", "null"]. Vertex's legacy responseSchema is an
+                # OpenAPI Schema subset and rejects that JSON Schema shape.
+                # responseJsonSchema is the Vertex REST field intended for it.
+                "responseJsonSchema": _SCHEMA,
                 "maxOutputTokens": 8192,
             },
         }
@@ -104,10 +111,9 @@ class VertexAIProvider:
             response_data = response.json()
         except VertexAIProviderError:
             raise
-        except Exception as exc:
+        except (GoogleAuthError, RequestException, TimeoutError, OSError, ValueError) as exc:
             # ADC refresh/network errors and transport errors are not persisted verbatim.
-            error_name = type(exc).__name__
-            if error_name in {"RefreshError", "DefaultCredentialsError", "TransportError"}:
+            if isinstance(exc, GoogleAuthError):
                 raise VertexAIProviderError("AI_AUTH_MISSING") from None
             raise VertexAIProviderError("AI_PROVIDER_UNAVAILABLE", retryable=True) from None
         finally:
@@ -115,7 +121,7 @@ class VertexAIProvider:
             if callable(close):
                 try:
                     close()
-                except Exception:
+                except OSError:
                     pass
 
         try:

@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from google.auth.exceptions import DefaultCredentialsError
 
 from app.config import settings
 from app.services import vertex_ai_provider as vertex
@@ -62,6 +63,9 @@ def test_vertex_provider_uses_adc_session_and_structured_request(monkeypatch):
     url, body, timeout = session.request
     assert "projects/wellq-project/locations/us-central1" in url
     assert body["generationConfig"]["responseMimeType"] == "application/json"
+    assert "responseJsonSchema" in body["generationConfig"]
+    assert "responseSchema" not in body["generationConfig"]
+    assert body["generationConfig"]["responseJsonSchema"]["properties"]["collection_date"]["type"] == ["string", "null"]
     assert body["contents"][0]["parts"][1]["inlineData"]["mimeType"] == "image/png"
     assert timeout == settings.GEMINI_TIMEOUT_SECONDS
 
@@ -90,7 +94,7 @@ def test_vertex_provider_maps_http_errors_without_retaining_response(monkeypatch
 def test_vertex_provider_fails_closed_without_adc(monkeypatch):
     adapter = vertex.VertexAIProvider(
         project_id="wellq-project", location="us-central1",
-        credentials_loader=lambda: (_ for _ in ()).throw(RuntimeError("no ADC")),
+        credentials_loader=lambda: (_ for _ in ()).throw(DefaultCredentialsError("no ADC")),
     )
     with pytest.raises(vertex.VertexAIProviderError) as raised:
         adapter.extract(b"image", "image/png")

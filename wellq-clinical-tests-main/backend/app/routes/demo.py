@@ -51,7 +51,7 @@ _demo_private_key: Optional[rsa.RSAPrivateKey] = None
 
 def require_demo_auth() -> None:
     # This issuer is intentionally limited to synthetic, non-production runs.
-    if not settings.DEMO_AUTH_ENABLED or settings.ENVIRONMENT == "production":
+    if not settings.DEMO_AUTH_ENABLED or settings.is_production:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Not found"})
 
 

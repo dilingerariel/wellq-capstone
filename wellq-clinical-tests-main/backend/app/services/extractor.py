@@ -131,7 +131,7 @@ class ExtractionEngine:
         if provider is None or not settings.AI_PROVIDER_APPROVED:
             raise ExtractionUnavailable("Approved multimodal provider required")
         if getattr(provider, "clinical_data_provider", False):
-            if settings.ENVIRONMENT != "production" or not settings.AI_CLINICAL_DATA_APPROVED:
+            if not settings.is_production or not settings.AI_CLINICAL_DATA_APPROVED:
                 raise ExtractionUnavailable("Clinical provider requires production and explicit approval")
         if provider.is_test and settings.ENVIRONMENT != "test":
             raise ExtractionUnavailable("Test provider forbidden outside isolated tests")
@@ -145,7 +145,7 @@ class ExtractionEngine:
             # presentation asset. Real clinical PDFs require an approved Vertex AI
             # deployment, never this developer endpoint.
             from app.routes.demo import SYNTHETIC_PDF_SHA256, SYNTHETIC_PDF_SIZE
-            if (settings.ENVIRONMENT == "production" or not settings.DEMO_AUTH_ENABLED
+            if (settings.is_production or not settings.DEMO_AUTH_ENABLED
                     or not settings.DEMO_MONGO_STORAGE_ENABLED
                     or doc.get("file", {}).get("sha256") != SYNTHETIC_PDF_SHA256
                     or doc.get("file", {}).get("size_bytes") != SYNTHETIC_PDF_SIZE):

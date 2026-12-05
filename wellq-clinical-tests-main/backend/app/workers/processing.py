@@ -65,7 +65,7 @@ def run_once(raw_db, kind="upload", now=None, clinical_test_id=None):
                 if not db.clinical_tests.find_one(fence):
                     return True
                 clinical_ai_enabled = bool(doc.get("ai_consent") and (
-                    settings.ENVIRONMENT != "production" or (
+                    not settings.is_production or (
                         settings.AI_PROVIDER_APPROVED and settings.AI_PROVIDER == "vertex_ai"
                         and settings.AI_CLINICAL_DATA_APPROVED and settings.VERTEX_AI_PROJECT_ID
                         and settings.VERTEX_AI_LOCATION and settings.VERTEX_AI_MODEL_ID)))

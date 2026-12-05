@@ -21,7 +21,7 @@ def schedule_synthetic_demo_extraction(background_tasks, doc) -> bool:
 
     file = doc.get("file") or {}
     upload = doc.get("upload") or {}
-    if (settings.ENVIRONMENT == "production"
+    if (settings.is_production
             or not settings.DEMO_AUTH_ENABLED
             or not settings.DEMO_MONGO_STORAGE_ENABLED
             or file.get("sha256") != SYNTHETIC_PDF_SHA256

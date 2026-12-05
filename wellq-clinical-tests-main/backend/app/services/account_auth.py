@@ -24,11 +24,35 @@ PASSWORD_MIN = 12
 PASSWORD_MAX = 128
 TOKEN_TTL_SECONDS = 1800
 _SCRYPT_N = 1 << 14
+_account_private_key = None
 
 
 def require_account_auth() -> None:
-    if not settings.DEMO_AUTH_ENABLED or settings.ENVIRONMENT == "production" or not settings.DEMO_MONGO_STORAGE_ENABLED:
+    demo_enabled = (settings.DEMO_AUTH_ENABLED and not settings.is_production
+                    and settings.DEMO_MONGO_STORAGE_ENABLED)
+    production_enabled = (settings.is_production and settings.ACCOUNT_AUTH_ENABLED
+                          and not settings.DEMO_AUTH_ENABLED and not settings.DEMO_MONGO_STORAGE_ENABLED)
+    if not (demo_enabled or production_enabled):
         raise HTTPException(404, detail={"code": "NOT_FOUND", "message": "Not found"})
+
+
+def signing_key():
+    if not settings.is_production or not settings.ACCOUNT_AUTH_ENABLED:
+        return get_demo_private_key()
+    global _account_private_key
+    if _account_private_key is None:
+        require_account_auth()
+        from cryptography.hazmat.primitives import serialization
+        _account_private_key = serialization.load_pem_private_key(
+            settings.ACCOUNT_JWT_SIGNING_PRIVATE_KEY.replace("\\n", "\n").encode(), password=None
+        )
+    return _account_private_key
+
+
+def prepare_account_identity() -> None:
+    """Fail startup unless production account tokens use the API's trusted RSA key."""
+    settings.validate_identity()
+    signing_key()
 
 
 def normalize_email(value: str) -> str:
@@ -117,7 +141,7 @@ def issue_session(*, role: str, client_id: str, resource_id: str,
         "capabilities": capabilities,
     }
     claims["patient_id" if role == "patient" else "clinician_id"] = resource_id
-    token = jwt.encode(claims, get_demo_private_key(), algorithm="RS256")
+    token = jwt.encode(claims, signing_key(), algorithm="RS256")
     return {"accessToken": token, "role": role, "tenantId": client_id, "resourceId": resource_id,
             "permissions": permissions, "capabilities": capabilities, "expiresAt": expires_at,
             "displayName": display_name}
@@ -132,7 +156,7 @@ def issue_admin_session(email: str) -> dict[str, Any]:
               "exp": expires_at, "iss": settings.JWT_ISSUER or "https://identity.wellq-demo.invalid",
               "aud": settings.JWT_AUDIENCE or "wellq-demo", "permissions": ["clinicians:manage"],
               "capabilities": []}
-    return {"accessToken": jwt.encode(claims, get_demo_private_key(), algorithm="RS256"),
+    return {"accessToken": jwt.encode(claims, signing_key(), algorithm="RS256"),
             "expiresAt": expires_at}
 
 
