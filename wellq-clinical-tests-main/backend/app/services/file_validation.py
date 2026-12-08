@@ -43,6 +43,26 @@ def validate_document(data, declared_mime, size_bytes, sha256):
     return mime
 
 class ClamAVScanner:
+    def ping(self):
+        """Return whether the configured clamd daemon is reachable and responsive."""
+        if not settings.CLAMAV_HOST:
+            return False
+        try:
+            with socket.create_connection(
+                (settings.CLAMAV_HOST, settings.CLAMAV_PORT),
+                timeout=min(2, settings.MALWARE_SCAN_TIMEOUT_SECONDS),
+            ) as connection:
+                connection.sendall(b"zPING\0")
+                response = b""
+                while b"\0" not in response and len(response) < 32:
+                    part = connection.recv(32)
+                    if not part:
+                        break
+                    response += part
+                return response == b"zPONG\0"
+        except (OSError, TimeoutError):
+            return False
+
     def scan(self, data):
         if not settings.CLAMAV_HOST: raise ScannerUnavailable("Scanner not configured")
         try:

@@ -15,18 +15,27 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app):
     app.state.startup_ready = False
+    app.state.clinical_services_ready = False
     try:
         if settings.is_production and settings.ACCOUNT_AUTH_ENABLED:
             from app.services.account_auth import prepare_account_identity
             prepare_account_identity()
         elif settings.DEMO_AUTH_ENABLED and not settings.is_production:
             demo.prepare_demo_identity()
-        settings.validate_clinical_services()
+        # Keep the API available for existing clinical reads and reviews even
+        # when the upload scanner is temporarily unavailable. Upload promotion
+        # still runs through the worker and fails closed unless ClamAV approves.
         connect_to_mongo()
         app.state.startup_ready = True
+        try:
+            settings.validate_clinical_services()
+            app.state.clinical_services_ready = True
+        except Exception as exc:
+            # Do not log exception text: settings errors may expose configuration.
+            logger.error("Clinical processing dependencies unavailable (%s)", type(exc).__name__)
     except Exception as exc:
-        # Keep liveness endpoints available on serverless platforms, but fail
-        # readiness closed. Do not log exception text: drivers may include URIs.
+        # Keep liveness endpoints available, but fail database readiness closed.
+        # Do not log exception text: drivers may include URIs.
         logger.error("Application startup dependencies unavailable (%s)", type(exc).__name__)
         close_mongo_connection()
     try:
@@ -84,10 +93,15 @@ async def health():
 @app.get("/ready")
 async def ready():
     try:
-        if not getattr(app.state, "startup_ready", False):
+        if (not getattr(app.state, "startup_ready", False)
+                or not getattr(app.state, "clinical_services_ready", False)):
             raise RuntimeError()
         settings.validate_identity()
         settings.validate_clinical_services()
+        if settings.is_production:
+            from app.services.file_validation import scanner
+            if not scanner.ping():
+                raise RuntimeError()
         if mongodb.client is None:
             raise RuntimeError()
         mongodb.client.admin.command("ping")
