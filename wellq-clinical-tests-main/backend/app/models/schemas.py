@@ -31,6 +31,8 @@ class InitiateUploadRequest(RequestModel):
     title: str = Field(..., min_length=1, max_length=200)
     test_date: str  # YYYY-MM-DD
     ai_consent: bool = False
+    patient_upload_consent: bool = False
+    consent_version: Optional[str] = Field(None, max_length=80)
     notes: Optional[str] = Field(None, max_length=2000)
     case_id: Optional[str] = None
     appointment_id: Optional[str] = None

@@ -22,6 +22,10 @@ def response(doc, signed):
 
 def initiate(request, key, patient, db):
     validate_metadata(request)
+    if settings.is_production and settings.ACCOUNT_AUTH_ENABLED:
+        if (not request.patient_upload_consent
+                or request.consent_version != "patient-clinical-upload-v1"):
+            fail("PATIENT_UPLOAD_CONSENT_REQUIRED", 422)
     if request.mime_type not in settings.ALLOWED_MIME_TYPES: fail("INVALID_METADATA", 422)
     if request.size_bytes > settings.MAX_CLINICAL_FILE_BYTES: fail("FILE_TOO_LARGE", 413)
     existing = db.clinical_tests.find_one({"patient_id": patient, "upload.client_upload_id": request.client_upload_id})
@@ -45,6 +49,9 @@ def initiate(request, key, patient, db):
     doc = {"clinical_test_id": clinical_id, "patient_id": patient, "title": request.title,
         "test_type": request.test_type.value, "test_date": request.test_date, "patient_notes": request.notes,
         "case_id": request.case_id, "appointment_id": request.appointment_id, "ai_consent": request.ai_consent,
+        "consents": ({"clinical_upload": {"accepted": True,
+            "version": request.consent_version, "accepted_at": now}}
+            if request.patient_upload_consent else {}),
         "file": {"original_name": request.file_name, "mime_type": request.mime_type, "size_bytes": request.size_bytes,
                  "sha256": request.sha256, "gcs_object_key": object_key, "verified_at": None},
         "upload": {"upload_id": upload_id, "client_upload_id": request.client_upload_id, "idempotency_key": key,

@@ -5849,6 +5849,23 @@
             "title": "Ai Consent",
             "default": false
           },
+          "patient_upload_consent": {
+            "type": "boolean",
+            "title": "Patient Upload Consent",
+            "default": false
+          },
+          "consent_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Version"
+          },
           "notes": {
             "anyOf": [
               {

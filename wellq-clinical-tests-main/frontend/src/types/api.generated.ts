@@ -1,5 +1,5 @@
 // Generated from backend/docs/openapi.json. Do not edit.
-// Source SHA-256: 0318a72883d0624a4099c46fd653847887d724e4e176eee756cf9dbca1b69778
+// Source SHA-256: fe066550262da7d13d7c5e299448cce2b3b7d68d8b326a290dceaed6a45a927c
 export type AdminLoginRequest = { "email": string; "password": string }
 
 export type CatalogItemResponse = { "catalog_version"?: string; "clinically_validated"?: boolean; "marker_code": string; "name": string; "panel_code": string; "specimen": string; "canonical_unit": string; "supported_units": Array<string>; "pillars": Array<string>; "typical_range": { [key: string]: unknown } }
@@ -42,7 +42,7 @@ export type FileInfo = { "name": string; "mime_type": string; "size_bytes": numb
 
 export type FlagSeverity = "critical" | "high" | "info"
 
-export type InitiateUploadRequest = { "client_upload_id": string; "file_name": string; "mime_type": string; "size_bytes": number; "sha256": string; "test_type": TestType; "title": string; "test_date": string; "ai_consent"?: boolean; "notes"?: string | null; "case_id"?: string | null; "appointment_id"?: string | null }
+export type InitiateUploadRequest = { "client_upload_id": string; "file_name": string; "mime_type": string; "size_bytes": number; "sha256": string; "test_type": TestType; "title": string; "test_date": string; "ai_consent"?: boolean; "patient_upload_consent"?: boolean; "consent_version"?: string | null; "notes"?: string | null; "case_id"?: string | null; "appointment_id"?: string | null }
 
 export type InitiateUploadResponse = { "upload_id": string; "clinical_test_id": string; "status"?: UploadStatus; "upload": SignedUrlResponse }
 
