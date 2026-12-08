@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../l10n/localized_copy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -133,6 +135,7 @@ class _PatientShellState extends State<PatientShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(c.verifyConnection());
   }
 
   Future<void> _loadClinics() async {

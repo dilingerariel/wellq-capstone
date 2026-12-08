@@ -36,6 +36,21 @@ class PatientController extends ChangeNotifier {
   }
 
   void pauseUpload() => _activeUpload?.cancel();
+
+  /// Verify the public API independently of patient authentication.
+  /// This keeps the connection badge accurate on the sign-in/registration page.
+  Future<void> verifyConnection() async {
+    try {
+      await api.ready();
+      online = true;
+    } on ApiFailure catch (e) {
+      if (e.status == 0 || e.status >= 500) online = false;
+    } catch (_) {
+      online = false;
+    }
+    notifyListeners();
+  }
+
   String get connectionLabel {
     if (authorizationFailure == 401 || session?.expired == true) {
       return 'sessionExpired';
