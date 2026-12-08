@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../l10n/localized_copy.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -21,6 +23,8 @@ class _ExamScreenState extends State<ExamScreen> {
   ExtractionDraft? draft;
   String? error, key, latestStatus;
   String? localDocumentHash;
+  Timer? _extractionRetry;
+  int _extractionRetryCount = 0;
   bool loading = true,
       identity = false,
       checked = false,
@@ -31,6 +35,8 @@ class _ExamScreenState extends State<ExamScreen> {
       extraction?['status'] == 'awaiting_confirmation' &&
       widget.c.session?.permissions.contains('extractions:confirm') == true;
   Future<void> load() async {
+    _extractionRetry?.cancel();
+    _extractionRetry = null;
     var detailRead = false;
     setState(() => loading = true);
     try {
@@ -75,6 +81,7 @@ class _ExamScreenState extends State<ExamScreen> {
           conflict = false;
           error = 'errorExtractionNotReady';
         });
+        if (e.code == 'EXTRACTION_NOT_READY') _scheduleExtractionRetry();
         return;
       }
       final review = ExtractionDraft(x);
@@ -90,6 +97,7 @@ class _ExamScreenState extends State<ExamScreen> {
         checked = false;
         error = null;
       });
+      _extractionRetryCount = 0;
     } on ApiFailure catch (e) {
       if (mounted) {
         setState(() {
@@ -111,6 +119,20 @@ class _ExamScreenState extends State<ExamScreen> {
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  void _scheduleExtractionRetry() {
+    if (_extractionRetryCount >= 12) return;
+    _extractionRetryCount++;
+    _extractionRetry = Timer(const Duration(seconds: 5), () {
+      if (mounted && error == 'errorExtractionNotReady') load();
+    });
+  }
+
+  @override
+  void dispose() {
+    _extractionRetry?.cancel();
+    super.dispose();
   }
 
   @override
@@ -434,6 +456,17 @@ class _ExamScreenState extends State<ExamScreen> {
                 context.l10n.safeMessage(error!),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
+            ),
+          if (error == 'errorExtractionNotReady')
+            OutlinedButton.icon(
+              icon: const Icon(Icons.refresh),
+              label: Text(context.l10n.checkCurrentProposal),
+              onPressed: loading
+                  ? null
+                  : () {
+                      _extractionRetryCount = 0;
+                      load();
+                    },
             ),
           if (latestStatus != null)
             Text(
