@@ -8,13 +8,24 @@ from app.dependencies.auth import current_identity
 from app.routes import clinical_tests, extractions, scoring, demo, auth
 from contextlib import asynccontextmanager
 from app.models.errors import ErrorResponse
+import logging
+
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app):
-    if settings.DEMO_AUTH_ENABLED and settings.ENVIRONMENT != "production":
-        demo.prepare_demo_identity()
-    settings.validate_clinical_services()
-    connect_to_mongo()
+    app.state.database_ready = False
+    try:
+        if settings.DEMO_AUTH_ENABLED and settings.ENVIRONMENT != "production":
+            demo.prepare_demo_identity()
+        # Keep clinical reads/reviews available while a processing dependency
+        # is unavailable. Upload processing still fails closed in its worker.
+        connect_to_mongo()
+        app.state.database_ready = True
+    except Exception as exc:
+        # Exception text can contain connection details; log only the type.
+        logger.error("Database startup dependency unavailable (%s)", type(exc).__name__)
+        close_mongo_connection()
     try:
         yield
     finally:
@@ -70,6 +81,8 @@ async def health():
 @app.get("/ready")
 async def ready():
     try:
+        if not getattr(app.state, "database_ready", False):
+            raise RuntimeError()
         settings.validate_identity()
         settings.validate_clinical_services()
         if mongodb.client is None:
