@@ -10,7 +10,7 @@ import { CachedNotice, NeedsConnection } from '../../components/Continuity'
 
 export function ExamsPage() {
   const { t } = useTranslation()
-  const { canRequest } = useRuntime()
+  const { canRequest, role, mode } = useRuntime()
   const [filters, setFilters] = useState<ExamFilters>({})
   const [cursors, setCursors] = useState<Array<string | undefined>>([undefined])
   const query = useExams({ ...filters, cursor: cursors.at(-1) })
@@ -105,7 +105,7 @@ export function ExamsPage() {
         ) : query.data.items.length === 0 ? (
           <Empty />
         ) : (
-          <ExamTable items={query.data.items} />
+          <ExamTable items={query.data.items} clinician={role === 'clinician' && mode === 'api'} />
         )}
         <div className="pagination">
           <span>{t('page', { number: cursors.length })}</span>

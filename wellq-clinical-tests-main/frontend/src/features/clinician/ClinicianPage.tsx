@@ -2,19 +2,34 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useRuntime } from '../../app/runtime'
+import { Loading } from '../../components/States'
+import { NeedsConnection } from '../../components/Continuity'
 import { usePatientScope } from '../exams/PatientScope'
 import { editable } from '../review/model'
+import { useQuery } from '@tanstack/react-query'
 import '../../styles/review.css'
 export function ClinicianPage() {
   const { id = '' } = useParams(),
-    { clinician, mode, canRequest, session } = useRuntime(),
+    { clinician, mode, canRequest, session, source } = useRuntime(),
     { patientId } = usePatientScope(),
     { t } = useTranslation()
   const s = useSyncExternalStore(clinician.subscribe, clinician.getSnapshot)
+  const examContext = useQuery({
+    queryKey: ['exam', id],
+    queryFn: ({ signal }) => source!.detail(id, signal),
+    enabled: mode === 'api' && canRequest && Boolean(id),
+  })
+  const reviewPatientId =
+    session?.role === 'clinician' ? examContext.data?.patient_id || '' : patientId
   useEffect(() => {
-    if (mode === 'api' && canRequest && patientId && (!s.id || (s.id === id && s.phase === 'idle')))
-      void clinician.load(id, patientId)
-  }, [mode, canRequest, patientId, id, s.id, s.phase, clinician])
+    if (
+      mode === 'api' &&
+      canRequest &&
+      reviewPatientId &&
+      (!s.id || (s.id === id && s.phase === 'idle'))
+    )
+      void clinician.load(id, reviewPatientId)
+  }, [mode, canRequest, reviewPatientId, id, s.id, s.phase, clinician])
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
       if (clinician.hasWork()) {
@@ -33,7 +48,7 @@ export function ClinicianPage() {
   const reset = () => {
     if (!clinician.hasWork() || window.confirm(t('clinicalDiscard'))) {
       clinician.clear()
-      void clinician.load(id, patientId)
+      void clinician.load(id, reviewPatientId)
     }
   }
   if (mode !== 'api')
@@ -43,14 +58,30 @@ export function ClinicianPage() {
         <p>{t('clinicalDemo')}</p>
       </section>
     )
-  if (!patientId)
+  if (examContext.isError && !examContext.data)
+    return (
+      <section className="panel state">
+        <h1>{t('clinicalWorkTitle')}</h1>
+        <p role="alert">{t('reviewServerError')}</p>
+        <button
+          className="button secondary"
+          disabled={!canRequest}
+          onClick={() => void examContext.refetch()}
+        >
+          {t('reviewRefresh')}
+        </button>
+      </section>
+    )
+  if (!reviewPatientId && !canRequest) return <NeedsConnection />
+  if (!reviewPatientId && examContext.isPending) return <Loading />
+  if (!reviewPatientId)
     return (
       <section className="panel state">
         <h1>{t('clinicalWorkTitle')}</h1>
         <p>{t('noPatient')}</p>
       </section>
     )
-  if (s.id && (s.id !== id || s.patient !== patientId))
+  if (s.id && (s.id !== id || s.patient !== reviewPatientId))
     return (
       <section className="panel state">
         <h1>{t('clinicalWorkTitle')}</h1>
@@ -93,7 +124,7 @@ export function ClinicianPage() {
           disabled={
             !canRequest || ['sending', 'loading', 'uncertain', 'conflict'].includes(s.phase)
           }
-          onClick={() => void clinician.load(id, patientId)}
+          onClick={() => void clinician.load(id, reviewPatientId)}
         >
           {t('reviewRefresh')}
         </button>

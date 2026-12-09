@@ -22,6 +22,8 @@ export const testTypes = [
 export const examSchema = z.object({
   clinical_test_id: z.string(),
   patient_id: z.string(),
+  patient_name: z.string().optional(),
+  uploaded_at: z.string().optional(),
   title: z.string(),
   test_type: z.enum(testTypes),
   test_date: z.string(),

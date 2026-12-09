@@ -1,5 +1,5 @@
 // Generated from backend/docs/openapi.json. Do not edit.
-// Source SHA-256: 0318a72883d0624a4099c46fd653847887d724e4e176eee756cf9dbca1b69778
+// Source SHA-256: 586b0ef60f811ec50eecb445f74f6cf51826298881577e771032f53372b727f4
 export type AdminLoginRequest = { "email": string; "password": string }
 
 export type CatalogItemResponse = { "catalog_version"?: string; "clinically_validated"?: boolean; "marker_code": string; "name": string; "panel_code": string; "specimen": string; "canonical_unit": string; "supported_units": Array<string>; "pillars": Array<string>; "typical_range": { [key: string]: unknown } }

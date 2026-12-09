@@ -14,6 +14,7 @@ import type { ConnectionStatus } from './connectivity'
 
 export interface ClinicalSource {
   list: (filters: ExamFilters, patientId: string, signal?: AbortSignal) => Promise<ExamPage>
+  listForClinician: (filters: ExamFilters, signal?: AbortSignal) => Promise<ExamPage>
   detail: (id: string, signal?: AbortSignal) => Promise<Exam>
   catalog: (signal?: AbortSignal) => Promise<Catalog>
   downloadUrl: (id: string, signal?: AbortSignal) => Promise<{ url: string; expires_at: string; file_name: string }>
@@ -35,6 +36,11 @@ export function apiSource(
           ? `/patients/${encodeURIComponent(patientId)}/clinical-tests`
           : '/clinical-tests'
       return http(`${path}?${params}`, pageSchema, signal)
+    },
+    listForClinician: (filters, signal) => {
+      const params = new URLSearchParams({ limit: '20' })
+      for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v)
+      return http(`/clinician/clinical-tests?${params}`, pageSchema, signal)
     },
     detail: (id, signal) => http(`/clinical-tests/${encodeURIComponent(id)}`, examSchema, signal),
     catalog: (signal) => http('/marker-catalog', catalogSchema, signal),

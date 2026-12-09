@@ -35,7 +35,7 @@ export function ExamDetailPage() {
   if (!query.data && !canRequest) return <NeedsConnection />
   if (!query.data) return <Loading />
   const exam = query.data
-  if (patientId && exam.patient_id !== patientId)
+  if (role === 'patient' && patientId && exam.patient_id !== patientId)
     return <ErrorState error={new ApiError(403, 'PATIENT_CONTEXT_MISMATCH')} />
   const details = [
     ['type', t(`type_${exam.test_type}`)],

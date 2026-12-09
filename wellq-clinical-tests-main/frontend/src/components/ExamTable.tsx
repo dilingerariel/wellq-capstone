@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from './StatusBadge'
 import type { Exam } from '../types/clinical'
-import { formatDate } from '../lib/format'
-export function ExamTable({ items }: { items: Exam[] }) {
+import { formatDate, formatDateTime } from '../lib/format'
+export function ExamTable({ items, clinician = false }: { items: Exam[]; clinician?: boolean }) {
   const { t, i18n } = useTranslation()
   return (
     <div className="table-scroll" role="region" aria-label={t('examTitle')} tabIndex={0}>
@@ -12,7 +12,18 @@ export function ExamTable({ items }: { items: Exam[] }) {
         <caption className="sr-only">{t('examTitle')}</caption>
         <thead>
           <tr>
-            {['document', 'date', 'status', 'review', 'actions'].map((k) => (
+            {(clinician
+              ? [
+                  'patientName',
+                  'uploadedAt',
+                  'patientId',
+                  'document',
+                  'status',
+                  'review',
+                  'actions',
+                ]
+              : ['document', 'date', 'status', 'review', 'actions']
+            ).map((k) => (
               <th key={k} scope="col">
                 {t(k)}
               </th>
@@ -22,6 +33,19 @@ export function ExamTable({ items }: { items: Exam[] }) {
         <tbody>
           {items.map((exam) => (
             <tr key={exam.clinical_test_id}>
+              {clinician && (
+                <>
+                  <td data-label={t('patientName')}>
+                    {exam.patient_name || t('patientNameUnavailable')}
+                  </td>
+                  <td className="date-cell" data-label={t('uploadedAt')}>
+                    {formatDateTime(exam.uploaded_at || exam.created_at, i18n.language)}
+                  </td>
+                  <td className="subtext" data-label={t('patientId')}>
+                    {exam.patient_id}
+                  </td>
+                </>
+              )}
               <td>
                 <div className="document-cell">
                   <span className="file-icon">
@@ -53,11 +77,17 @@ export function ExamTable({ items }: { items: Exam[] }) {
               </td>
               <td data-label={t('actions')}>
                 <Link
-                  className="icon-button"
-                  aria-label={`${t('viewExam')}: ${exam.title}`}
-                  to={`/exams/${encodeURIComponent(exam.clinical_test_id)}`}
+                  className={clinician ? 'button secondary' : 'icon-button'}
+                  aria-label={`${t(clinician ? 'clinicalWorkTitle' : 'viewExam')}: ${exam.title}`}
+                  title={t(clinician ? 'clinicalWorkTitle' : 'viewExam')}
+                  to={
+                    clinician
+                      ? `/exams/${encodeURIComponent(exam.clinical_test_id)}/clinical-review`
+                      : `/exams/${encodeURIComponent(exam.clinical_test_id)}`
+                  }
                 >
                   <ArrowUpRight size={19} aria-hidden="true" />
+                  {clinician && t('reviewExam')}
                 </Link>
               </td>
             </tr>

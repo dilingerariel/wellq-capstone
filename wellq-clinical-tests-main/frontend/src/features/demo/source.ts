@@ -56,6 +56,13 @@ export const demoSource: ClinicalSource = {
       next_cursor: filtered.length > offset + 6 ? 'demo-next-page' : null,
     }
   },
+  async listForClinician(filters, signal) {
+    const result = await this.list(filters, 'demo-patient', signal)
+    return {
+      ...result,
+      items: result.items.map((exam) => ({ ...exam, patient_name: 'Paciente de demostración' })),
+    }
+  },
   async detail(id, signal) {
     check(signal)
     const item = items.find((x) => x.clinical_test_id === id)

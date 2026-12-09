@@ -17,6 +17,11 @@ export function PatientScope({ children }: { children: ReactNode }) {
   const client = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
+  const clinicianExamRoute =
+    role === 'clinician' &&
+    mode === 'api' &&
+    (location.pathname === '/exams' || location.pathname.startsWith('/exams/'))
+  const showPatientSearch = !clinicianExamRoute
   const {
     register,
     handleSubmit,
@@ -26,14 +31,19 @@ export function PatientScope({ children }: { children: ReactNode }) {
   const patientId =
     mode === 'demo' ? 'demo-patient' : role === 'patient' ? session?.resourceId || '' : selected
   useEffect(() => {
-    if (mode === 'api' && role === 'clinician' && session?.tenantId === 'clinica_alemana' &&
-        session.resourceId === 'rene_faundez' && import.meta.env.VITE_DEMO_AUTH_ENABLED === 'true') {
+    if (
+      mode === 'api' &&
+      role === 'clinician' &&
+      session?.tenantId === 'clinica_alemana' &&
+      session.resourceId === 'rene_faundez' &&
+      import.meta.env.VITE_DEMO_AUTH_ENABLED === 'true'
+    ) {
       setSelected('paciente_ariel_demo')
     }
   }, [mode, role, session?.tenantId, session?.resourceId])
   return (
     <Context.Provider value={{ patientId }}>
-      {role === 'clinician' && (
+      {role === 'clinician' && showPatientSearch && (
         <section className="patient-scope" aria-label={t('patientContext')}>
           <span className="patient-avatar">
             <UserRound size={20} aria-hidden="true" />
@@ -96,6 +106,11 @@ export function PatientScope({ children }: { children: ReactNode }) {
           )}
           {mode === 'demo' && <span className="context-note">{t('serverAuthority')}</span>}
         </section>
+      )}
+      {role === 'clinician' && mode === 'api' && location.pathname === '/exams' && (
+        <p className="notice" role="status">
+          {t('clinicianAllExamsNotice')}
+        </p>
       )}
       {children}
     </Context.Provider>

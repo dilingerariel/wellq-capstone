@@ -1570,6 +1570,9 @@
               }
             }
           },
+          "428": {
+            "description": "CLINICAL_VERSION_REQUIRED: GET current version before writing"
+          },
           "429": {
             "description": "Rate limit (Retry-After where applicable)",
             "headers": {
@@ -1603,9 +1606,6 @@
                 }
               }
             }
-          },
-          "428": {
-            "description": "CLINICAL_VERSION_REQUIRED: GET current version before writing"
           }
         }
       }
@@ -2239,6 +2239,16 @@
               }
             }
           },
+          "428": {
+            "description": "Source version precondition required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limit (Retry-After where applicable)",
             "headers": {
@@ -2265,16 +2275,6 @@
                 }
               }
             },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Source version precondition required",
             "content": {
               "application/json": {
                 "schema": {
@@ -2949,6 +2949,9 @@
               }
             }
           },
+          "428": {
+            "description": "CLINICAL_VERSION_REQUIRED: GET current version before writing"
+          },
           "429": {
             "description": "Rate limit (Retry-After where applicable)",
             "headers": {
@@ -2982,9 +2985,6 @@
                 }
               }
             }
-          },
-          "428": {
-            "description": "CLINICAL_VERSION_REQUIRED: GET current version before writing"
           }
         }
       }
@@ -4981,6 +4981,185 @@
           }
         }
       }
+    },
+    "/api/v1/clinician/clinical-tests": {
+      "get": {
+        "summary": "List Clinician Clinical Tests",
+        "description": "Return exams for patients explicitly linked to the authenticated clinician.",
+        "operationId": "list_clinician_clinical_tests_api_v1_clinician_clinical_tests_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UploadStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "test_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TestType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Test Type"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListClinicalTestsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required (WWW-Authenticate: Bearer)",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role, relationship, permission or capability denied",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource or publishable score unavailable",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State, idempotency, source or retryable write conflict",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request; detail is an object with code and optional errors",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit (Retry-After where applicable)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable (Retry-After for database failures)",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5274,7 +5453,7 @@
           },
           "size_bytes": {
             "type": "integer",
-            "exclusiveMinimum": 0.0,
+            "exclusiveMinimum": 0,
             "title": "Size Bytes"
           }
         },
@@ -5323,31 +5502,31 @@
         "properties": {
           "value": {
             "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
+            "maximum": 1,
+            "minimum": 0,
             "title": "Value",
-            "default": 1.0
+            "default": 1
           },
           "unit": {
             "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
+            "maximum": 1,
+            "minimum": 0,
             "title": "Unit",
-            "default": 1.0
+            "default": 1
           },
           "reference": {
             "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
+            "maximum": 1,
+            "minimum": 0,
             "title": "Reference",
-            "default": 1.0
+            "default": 1
           },
           "name": {
             "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
+            "maximum": 1,
+            "minimum": 0,
             "title": "Name",
-            "default": 1.0
+            "default": 1
           }
         },
         "type": "object",
@@ -5822,7 +6001,7 @@
           },
           "size_bytes": {
             "type": "integer",
-            "exclusiveMinimum": 0.0,
+            "exclusiveMinimum": 0,
             "title": "Size Bytes"
           },
           "sha256": {
@@ -5939,8 +6118,8 @@
           },
           "window_months": {
             "type": "integer",
-            "maximum": 60.0,
-            "minimum": 1.0,
+            "maximum": 60,
+            "minimum": 1,
             "title": "Window Months",
             "default": 12
           },
@@ -6441,7 +6620,7 @@
           "conversion_factor": {
             "type": "number",
             "title": "Conversion Factor",
-            "default": 1.0
+            "default": 1
           },
           "censoring": {
             "anyOf": [
@@ -7398,7 +7577,7 @@
           "penalty_applied": {
             "type": "number",
             "title": "Penalty Applied",
-            "default": 0.0
+            "default": 0
           },
           "pillars": {
             "additionalProperties": {

@@ -7,3 +7,13 @@ export function formatDate(value: string, language: string) {
         timeZone: 'UTC',
       }).format(date)
 }
+
+export function formatDateTime(value: string, language: string) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : new Intl.DateTimeFormat(language === 'es' ? 'es-CL' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(date)
+}

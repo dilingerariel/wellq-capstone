@@ -492,6 +492,84 @@ async def list_patient_clinical_tests(
     items = [format_clinical_test_response(d).dict() for d in results]
     return ListClinicalTestsResponse(items=items, next_cursor=next_cursor)
 
+
+@router.get(
+    "/clinician/clinical-tests",
+    response_model=ListClinicalTestsResponse,
+    summary="Listar exámenes de pacientes autorizados del clínico",
+)
+async def list_clinician_clinical_tests(
+    status: Optional[UploadStatus] = None,
+    test_type: Optional[TestType] = None,
+    limit: int = 20,
+    cursor: Optional[str] = None,
+    user: TokenPayload = Depends(get_current_user),
+    db: Database = Depends(get_database),
+):
+    """Return exams only for patients explicitly linked to this clinician in this tenant."""
+    if user.role != "clinician" or not user.clinician_id:
+        raise HTTPException(403, detail={"code": "FORBIDDEN", "message": "Clinician role required"})
+
+    links = db.patient_access.find({"$or": [
+        {"care_clinician_id": user.clinician_id},
+        {"authorised_clinicians": user.clinician_id},
+        {"authorized_clinicians": user.clinician_id},
+    ]}, {"patient_id": 1})
+    patient_ids = sorted({row["patient_id"] for row in links if row.get("patient_id")})
+    if not patient_ids:
+        return ListClinicalTestsResponse(items=[], next_cursor=None)
+
+    limit = max(1, min(limit, 100))
+    query = {"patient_id": {"$in": patient_ids}, "deleted_at": None}
+    if status:
+        query["upload.status"] = status.value
+    if test_type:
+        query["test_type"] = test_type.value
+    if cursor:
+        try:
+            decoded = base64.b64decode(cursor.encode("utf-8"), validate=True).decode("utf-8")
+            parts = json.loads(decoded)
+            created = datetime.fromisoformat(parts["created_at"])
+            identity = parts["id"]
+            query["$or"] = [
+                {"created_at": {"$lt": created}},
+                {"created_at": created, "clinical_test_id": {"$lt": identity}},
+            ]
+        except Exception:
+            raise HTTPException(422, detail={"code": "INVALID_CURSOR", "message": "Invalid pagination cursor"})
+
+    docs = list(db.clinical_tests.find(query)
+                .sort([("created_at", -1), ("clinical_test_id", -1)])
+                .limit(limit + 1))
+    has_more = len(docs) > limit
+    results = docs[:limit]
+    next_cursor = None
+    if has_more and results:
+        last = results[-1]
+        payload = {"created_at": last["created_at"].isoformat(), "id": last["clinical_test_id"]}
+        next_cursor = base64.b64encode(json.dumps(payload).encode()).decode()
+
+    names = {
+        row["patient_id"]: row.get("display_name")
+        for row in db.user_accounts.find(
+            {"role": "patient", "patient_id": {"$in": [doc["patient_id"] for doc in results]}},
+            {"patient_id": 1, "display_name": 1},
+        )
+        if row.get("patient_id")
+    }
+    items = []
+    for doc in results:
+        item = format_clinical_test_response(doc).dict()
+        if names.get(doc["patient_id"]):
+            item["patient_name"] = names[doc["patient_id"]]
+        upload_time = doc.get("upload", {}).get("validated_at") or doc.get("file", {}).get("verified_at")
+        if isinstance(upload_time, datetime):
+            item["uploaded_at"] = upload_time.strftime("%Y-%m-%dT%H:%M:%SZ")
+        else:
+            item["uploaded_at"] = item["created_at"]
+        items.append(item)
+    return ListClinicalTestsResponse(items=items, next_cursor=next_cursor)
+
 # ============ ENDPOINT 11: REVIEW TEST (CLÍNICO) ============
 
 @router.patch(
