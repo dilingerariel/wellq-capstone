@@ -19,6 +19,18 @@ class StorageService:
             return self.bucket
         if not settings.GCS_PROJECT_ID or not settings.GCS_BUCKET_NAME:
             raise unavailable()
+        try:
+            from google.cloud import storage
+            self.client = (storage.Client.from_service_account_json(settings.GCS_CREDENTIALS_PATH)
+                           if settings.GCS_CREDENTIALS_PATH else storage.Client(project=settings.GCS_PROJECT_ID))
+            bucket = self.client.bucket(settings.GCS_BUCKET_NAME)
+            bucket.reload(timeout=15)
+            if not bucket.iam_configuration.uniform_bucket_level_access_enabled or bucket.iam_configuration.public_access_prevention != "enforced":
+                raise ValueError("Private bucket controls required")
+            self.bucket = bucket
+            return bucket
+        except Exception:
+            raise unavailable()
 
     def _demo_storage(self):
         enabled = (settings.DEMO_MONGO_STORAGE_ENABLED and settings.DEMO_AUTH_ENABLED
@@ -51,18 +63,6 @@ class StorageService:
         if host:
             return "https://" + host.removeprefix("https://").rstrip("/")
         return ""
-        try:
-            from google.cloud import storage
-            self.client = (storage.Client.from_service_account_json(settings.GCS_CREDENTIALS_PATH)
-                           if settings.GCS_CREDENTIALS_PATH else storage.Client(project=settings.GCS_PROJECT_ID))
-            bucket = self.client.bucket(settings.GCS_BUCKET_NAME)
-            bucket.reload(timeout=15)
-            if not bucket.iam_configuration.uniform_bucket_level_access_enabled or bucket.iam_configuration.public_access_prevention != "enforced":
-                raise ValueError("Private bucket controls required")
-            self.bucket = bucket
-            return bucket
-        except Exception:
-            raise unavailable()
 
     def generate_upload_url(self, object_key, content_type, expiration_minutes=15,
                             client_id=None, patient_id=None, size_bytes=None, sha256=None):
